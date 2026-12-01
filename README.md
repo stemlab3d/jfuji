@@ -64,6 +64,7 @@ All build inputs must be committed, including `public/_headers` and the content 
 - `content/source.json`: source text and source links for editorial traceability.
 - `content/locales/{ru,es,fr,ar,id}.json`: complete committed translation dictionaries.
 - `content/locales/reviewed.json`: reviewed navigation, product names, hero copy and interactive messages; columns are English, Russian, Spanish, French, Arabic and Indonesian.
+- `content/locales/reviewed.ar.json`: additional reviewed Arabic news titles; language-specific reviewed dictionaries override general translations.
 
 After editing English content, run `node scripts/build.mjs --extract-translations` to refresh `content/locales/source.en.json`. Supply translations for new keys in all five dictionaries, then run the normal build and checks. Missing translations fail the build instead of silently falling back to English. The optional `scripts/translate-locales.py` can generate draft translations using offline Argos models; its Python dependencies and models are for editorial maintenance only. Reviewed entries always take precedence.
 

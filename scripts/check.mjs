@@ -69,6 +69,7 @@ let searchEntries=0;
 for(const language of languages){
   const prefix=language.code==='en'?'':language.code;
   const index=JSON.parse(fs.readFileSync(path.join(out,prefix,'search-index.json'),'utf8'));searchEntries+=index.length;
+  if(language.code==='ar')for(const item of index.filter(item=>/^\/ar\/news\/\d+\/$/.test(item.url)))if(!/[\u0600-\u06ff]/.test(item.title))errors.push(`Untranslated Arabic news title: ${item.url}`);
   assert.equal(index.length,manifest.pagesPerLanguage);
   for(const item of index){if(!manifest.routes.includes(item.url))errors.push(`Search points to an unknown route: ${item.url}`);if(language.code!=='en'&&!item.url.startsWith(`/${language.code}/`))errors.push('Search escapes current language.');}
   const runtime=JSON.parse(fs.readFileSync(path.join(out,'locales',`${language.code}.js`),'utf8').replace(/^window.JFUJI_LOCALE=/,'').replace(/;\s*$/,''));

@@ -35,6 +35,8 @@ if(process.argv.includes('--extract-translations')) {
   for(const language of languages) {
     const {code,dir,locale}=language;
     const dictionary=code==='en'?{}:{...read(path.join(content,`${code}.json`)),...Object.fromEntries(reviewed.map(row=>[row[0],row[languages.indexOf(language)]]))};
+    const editorialFile=path.join(content,`reviewed.${code}.json`);
+    if(fs.existsSync(editorialFile))Object.assign(dictionary,read(editorialFile));
     const t=text=>{
       if(code==='en'||!needsTranslation(text))return text;
       if(text.endsWith(' | JFUJI Elevator Technology'))return t(text.slice(0,-' | JFUJI Elevator Technology'.length))+' | JFUJI';
