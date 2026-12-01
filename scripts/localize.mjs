@@ -15,6 +15,13 @@ pages.push({route:'/404/',file:path.join(out,'404.html'),notFound:true});
 const originals=pages.map(p=>({...p,html:fs.readFileSync(p.file,'utf8')}));
 const siteUrl=(process.env.SITE_URL||read(path.join(root,'content/site.json')).url).replace(/\/$/,'');
 const reviewed=read(path.join(content,'reviewed.json'));
+function parseDocument(html) {
+  const {document}=parseHTML(html);
+  // The parser emits separate text nodes around HTML entities. Translate complete
+  // sentences, including apostrophes and ampersands, instead of isolated fragments.
+  document.normalize();
+  return document;
+}
 
 function strings(document,callback) {
   textNodes(document,node=>callback(node.textContent.trim()));
@@ -24,7 +31,7 @@ function strings(document,callback) {
 
 if(process.argv.includes('--extract-translations')) {
   const unique=new Set(Object.values(runtimeEnglish));
-  for(const item of originals) strings(parseHTML(item.html).document,text=>{if(needsTranslation(text))unique.add(text);});
+  for(const item of originals) strings(parseDocument(item.html),text=>{if(needsTranslation(text))unique.add(text);});
   for(const item of baseSearch){unique.add(item.title);unique.add(item.type);}
   fs.mkdirSync(content,{recursive:true});
   fs.writeFileSync(path.join(content,'source.en.json'),JSON.stringify([...unique].sort(),null,2));
@@ -46,7 +53,7 @@ if(process.argv.includes('--extract-translations')) {
     const runtime={code,locale,dir,prefix:code==='en'?'':`/${code}`,messages:Object.fromEntries(Object.entries(runtimeEnglish).map(([key,value])=>[key,t(value)]))};
     fs.writeFileSync(path.join(out,'locales',`${code}.js`),`window.JFUJI_LOCALE=${JSON.stringify(runtime).replaceAll('<','\\u003c')};\n`);
     for(const item of originals) {
-      const {document}=parseHTML(item.html);
+      const document=parseDocument(item.html);
       document.documentElement.setAttribute('lang',code);
       document.documentElement.setAttribute('dir',dir);
       textNodes(document,node=>{

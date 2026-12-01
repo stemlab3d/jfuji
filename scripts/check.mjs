@@ -69,6 +69,13 @@ let searchEntries=0;
 for(const language of languages){
   const prefix=language.code==='en'?'':language.code;
   const index=JSON.parse(fs.readFileSync(path.join(out,prefix,'search-index.json'),'utf8'));searchEntries+=index.length;
+  const reviewed=JSON.parse(fs.readFileSync(path.join(root,'content/locales/reviewed.json'),'utf8'));
+  const contact=parseHTML(fs.readFileSync(path.join(out,prefix,'contact/index.html'),'utf8')).document;
+  const contactTitle=reviewed.find(row=>row[0]==="Let's build your next chapter.")[languages.indexOf(language)];
+  assert.equal(contact.querySelector('h1').textContent,contactTitle,`HTML entities must not split translated sentences: ${language.code}`);
+  const home=parseHTML(fs.readFileSync(path.join(out,prefix,'index.html'),'utf8')).document;
+  const solutionLabel=reviewed.find(row=>row[0]==='Escalators & moving walks')[languages.indexOf(language)];
+  assert.ok([...home.querySelectorAll('.solution-card h3')].some(node=>node.textContent===solutionLabel),`Ampersands must not split translated labels: ${language.code}`);
   if(language.code==='ar')for(const item of index.filter(item=>/^\/ar\/news\/\d+\/$/.test(item.url)))if(!/[\u0600-\u06ff]/.test(item.title))errors.push(`Untranslated Arabic news title: ${item.url}`);
   assert.equal(index.length,manifest.pagesPerLanguage);
   for(const item of index){if(!manifest.routes.includes(item.url))errors.push(`Search points to an unknown route: ${item.url}`);if(language.code!=='en'&&!item.url.startsWith(`/${language.code}/`))errors.push('Search escapes current language.');}
