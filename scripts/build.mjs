@@ -3,6 +3,9 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'dist');
+// All generated files live in this single, resolved output directory.
+if (out !== path.join(root, 'dist')) throw new Error('Unexpected build output directory.');
+fs.rmSync(out, { recursive: true, force: true });
 const data = JSON.parse(fs.readFileSync(path.join(root, 'content/en.json'), 'utf8'));
 const editorial = JSON.parse(fs.readFileSync(path.join(root, 'content/editorial.en.json'), 'utf8'));
 for (const p of data.pages) {
