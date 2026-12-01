@@ -1,20 +1,27 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const locale = window.JFUJI_LOCALE;
+const t = (key, values = {}) => {
+  const message = locale.messages[key];
+  return message.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? `{${name}}`);
+};
+const localUrl = route => locale.prefix + route;
+const number = value => new Intl.NumberFormat(locale.locale).format(value);
 const normalize = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 const menu = $('[data-menu]');
 menu?.addEventListener('click', () => {
   const open = menu.getAttribute('aria-expanded') !== 'true';
   menu.setAttribute('aria-expanded', String(open));
-  menu.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  menu.setAttribute('aria-label', t(open ? 'closeMenu' : 'openMenu'));
   $('#main-nav').classList.toggle('is-open', open);
 });
 document.addEventListener('click', event => {
-  $$('.nav-dropdown[open]').forEach(details => { if (!details.contains(event.target)) details.open = false; });
+  $$('.nav-dropdown[open],.language-switch[open]').forEach(details => { if (!details.contains(event.target)) details.open = false; });
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  $$('.nav-dropdown[open]').forEach(details => { details.open = false; });
+  $$('.nav-dropdown[open],.language-switch[open]').forEach(details => { details.open = false; });
   if (menu?.getAttribute('aria-expanded') === 'true') menu.click();
 });
 $$('.nav-dropdown').forEach(details => details.addEventListener('toggle', () => {
@@ -24,9 +31,11 @@ $$('.nav-dropdown').forEach(details => details.addEventListener('toggle', () => 
 const hero = $('[data-hero]');
 if (hero) {
   const slides = [
-    {title:['Elevating life.','Connecting possibilities.'], description:['Thoughtful engineering. Seamless journeys.','Complete mobility solutions for a world on the move.'],href:'/solutions/',label:'Explore our solutions'},
-    {title:['Closer to home.','A level above.'],description:['Personal spaces. Effortless connections.','Discover home elevators designed around your life.'],href:'/solutions/home/',label:'Discover home elevators'},
-    {title:['Connecting spaces.','Keeping life in motion.'],description:['From everyday places to shared destinations.','Smooth, continuous movement for the modern city.'],href:'/solutions/escalators/',label:'Explore escalators & moving walks'}
+    ...['/solutions/','/solutions/home/','/solutions/escalators/'].map((href,index)=>({
+      title:[t(`heroTitle${index}`),t(`heroSubtitle${index}`)],
+      description:[t(`heroDescription${index}a`),t(`heroDescription${index}b`)],
+      href:localUrl(href),label:t(`heroLink${index}`)
+    }))
   ];
   const lines = (element, values) => element.replaceChildren(...values.flatMap((text, index) => index ? [document.createElement('br'),document.createTextNode(text)] : [document.createTextNode(text)]));
   $$('[data-slide]').forEach(button => button.addEventListener('click', () => {
@@ -45,7 +54,7 @@ let searchIndex;
 let searchRequest;
 async function getSearchIndex() {
   if (searchIndex) return searchIndex;
-  if (!searchRequest) searchRequest = fetch('/search-index.json').then(response => {
+  if (!searchRequest) searchRequest = fetch(localUrl('/search-index.json')).then(response => {
     if (!response.ok) throw new Error('Search index unavailable');
     return response.json();
   }).then(items => { searchIndex=items; return items; }).catch(error=>{searchRequest=null;throw error;});
@@ -54,7 +63,7 @@ async function getSearchIndex() {
 function closeSearch(){ dialog?.close(); }
 $$('[data-search-open]').forEach(button => button.addEventListener('click', () => {
   dialog.showModal();$('[data-search-input]').focus();
-  getSearchIndex().catch(() => { $('[data-search-status]').textContent='Search is temporarily unavailable. Please use the navigation to explore the website.'; });
+  getSearchIndex().catch(() => { $('[data-search-status]').textContent=t('searchUnavailable'); });
 }));
 $('[data-search-close]')?.addEventListener('click',closeSearch);
 dialog?.addEventListener('click',event=>{ if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeSearch();} });
@@ -63,14 +72,14 @@ $('[data-search-input]')?.addEventListener('input',async event=>{
   const version=++searchVersion;
   const query=normalize(event.target.value);
   const list=$('[data-search-results]');const status=$('[data-search-status]');list.replaceChildren();
-  if(!query){status.textContent='Start typing to explore JFUJI.';return;}
-  status.textContent='Searching…';
+  if(!query){status.textContent=t('searchStart');return;}
+  status.textContent=t('searching');
   try {
     const index=await getSearchIndex();if(version!==searchVersion)return;
     const words=query.split(/\s+/);const results=index.filter(item=>words.every(word=>normalize(item.title+' '+item.type).includes(word)));
-    status.textContent=results.length?`${results.length} result${results.length===1?'':'s'} found${results.length>20?' · showing the first 20':''}.`:'No results found. Try “home”, “freight” or “service”.';
+    status.textContent=results.length?t('results',{count:number(results.length)})+(results.length>20?' · '+t('firstResults',{count:number(20)}):''):t('noResults');
     results.slice(0,20).forEach(item=>{const li=document.createElement('li');const a=document.createElement('a');a.href=item.url;const type=document.createElement('span');type.textContent=item.type;const title=document.createElement('span');title.textContent=item.title;a.append(type,title);li.append(a);list.append(li);});
-  } catch { if(version===searchVersion) status.textContent='Search is temporarily unavailable. Please use the navigation to explore the website.'; }
+  } catch { if(version===searchVersion) status.textContent=t('searchUnavailable'); }
 });
 
 $$('[data-filter-list]').forEach(list=>{
@@ -79,15 +88,16 @@ $$('[data-filter-list]').forEach(list=>{
   const params=new URLSearchParams(location.search);
   if(search)search.value=params.get('q')||'';
   if(category&&[...category.options].some(option=>option.value===params.get('type')))category.value=params.get('type');
-  current=Math.max(1,Number(params.get('page'))||1);
+  const requestedPage=Number(params.get('page'));
+  current=Number.isFinite(requestedPage)?Math.max(1,Math.floor(requestedPage)):1;
   function render(keepPosition=false){
     const query=normalize(search?.value||'');const type=category?.value||'all';
     const matches=items.filter(item=>(type==='all'||item.dataset.category===type)&&query.split(/\s+/).every(word=>normalize(item.dataset.title||'').includes(word)));
     const pages=Math.max(1,Math.ceil(matches.length/size));current=Math.min(current,pages);
     const visible=new Set(matches.slice((current-1)*size,current*size));items.forEach(item=>{item.hidden=!visible.has(item);});
-    count.textContent=`${matches.length} ${category?'projects':'stories'}`;empty.hidden=matches.length>0;pagination.replaceChildren();
-    function button(label,pageNumber,active=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=pageNumber<1||pageNumber>pages;if(active)b.setAttribute('aria-current','page');b.setAttribute('aria-label',label==='Previous'||label==='Next'?`${label} page`:`Page ${pageNumber}`);b.addEventListener('click',()=>{current=pageNumber;render(true);list.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});});pagination.append(b);}
-    if(pages>1){button('Previous',current-1);const numbers=[...new Set([1,current-1,current,current+1,pages])].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b);let last=0;for(const n of numbers){if(last&&n-last>1){const ellipsis=document.createElement('span');ellipsis.textContent='…';pagination.append(ellipsis);}button(String(n),n,n===current);last=n;}button('Next',current+1);}
+    count.textContent=t(category?'projectCount':'storyCount',{count:number(matches.length)});empty.hidden=matches.length>0;pagination.replaceChildren();
+    function button(label,pageNumber,active=false,aria=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=pageNumber<1||pageNumber>pages;if(active)b.setAttribute('aria-current','page');b.setAttribute('aria-label',aria||t('page',{count:number(pageNumber)}));b.addEventListener('click',()=>{current=pageNumber;render(true);list.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});});pagination.append(b);}
+    if(pages>1){button(t('previous'),current-1,false,t('previousPage'));const numbers=[...new Set([1,current-1,current,current+1,pages])].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b);let last=0;for(const n of numbers){if(last&&n-last>1){const ellipsis=document.createElement('span');ellipsis.textContent='…';pagination.append(ellipsis);}button(number(n),n,n===current);last=n;}button(t('next'),current+1,false,t('nextPage'));}
     if(keepPosition){const next=new URL(location.href);next.searchParams.delete('q');next.searchParams.delete('type');next.searchParams.delete('page');if(query)next.searchParams.set('q',search.value);if(category&&type!=='all')next.searchParams.set('type',type);if(current>1)next.searchParams.set('page',String(current));history.replaceState(null,'',next);}
   }
   search?.addEventListener('input',()=>{current=1;render(true);});category?.addEventListener('change',()=>{current=1;render(true);});render();
@@ -98,15 +108,18 @@ let preparedInquiry='';
 inquiry?.addEventListener('submit',event=>{
   event.preventDefault();if(!inquiry.reportValidity())return;
   const values=Object.fromEntries(new FormData(inquiry));
-  if(!String(values.name).trim()||String(values.message).trim().length<10){inquiry.elements.message.setCustomValidity('Please describe your project in at least 10 characters.');inquiry.elements.message.reportValidity();return;}
-  const subject=`JFUJI project inquiry${values.solution?' — '+values.solution:''}`;
-  preparedInquiry=`Hello JFUJI team,\n\n${String(values.message).trim()}\n\nName: ${values.name}\nEmail: ${values.email}\nCompany: ${values.company||'—'}\nPhone: ${values.phone||'—'}\nCountry / region: ${values.country||'—'}\nSolution: ${values.solution||'Not specified'}\n`;
+  if(!String(values.name).trim()){inquiry.elements.name.setCustomValidity(t('invalidName'));inquiry.elements.name.reportValidity();return;}
+  if(String(values.message).trim().length<10){inquiry.elements.message.setCustomValidity(t('invalidMessage'));inquiry.elements.message.reportValidity();return;}
+  const subject=t('inquirySubject')+(values.solution?' — '+values.solution:'');
+  preparedInquiry=`${t('greeting')}\n\n${String(values.message).trim()}\n\n${['name','email','company','phone','country','solution'].map(key=>`${t(key)}: ${values[key]||t('notSpecified')}`).join('\n')}\n`;
   $('[data-email-draft]').href=`mailto:chfsjfuji@163.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(preparedInquiry)}`;
   $('[data-inquiry-text]').value=preparedInquiry;
   const result=$('[data-inquiry-result]');result.hidden=false;result.scrollIntoView({block:'nearest',behavior:'smooth'});
 });
 inquiry?.elements.message.addEventListener('input',()=>inquiry.elements.message.setCustomValidity(''));
+inquiry?.elements.name.addEventListener('input',()=>inquiry.elements.name.setCustomValidity(''));
 $('[data-copy-inquiry]')?.addEventListener('click',async event=>{
-  try{await navigator.clipboard.writeText(preparedInquiry);event.target.textContent='Copied to clipboard';}
-  catch{const textarea=$('[data-inquiry-text]');textarea.focus();textarea.select();event.target.textContent='Text selected — copy with your keyboard';}
+  const button=event.currentTarget;
+  try{await navigator.clipboard.writeText(preparedInquiry);button.textContent=t('copied');}
+  catch{const textarea=$('[data-inquiry-text]');textarea.focus();textarea.select();button.textContent=t('copyFallback');}
 });

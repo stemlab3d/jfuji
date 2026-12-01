@@ -7,11 +7,15 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
+    "test": "node --test scripts/ui.test.mjs",
     "deploy": "wrangler deploy",
     "deploy:check": "wrangler deploy --dry-run"
   },
   "devDependencies": {
+    "linkedom": "^0.18.15",
     "wrangler": "4.170.0"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

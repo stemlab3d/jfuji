@@ -21,7 +21,7 @@ for (const article of data.articles) {
   if (!newsTitles[article.id]) throw new Error(`Missing reviewed title for article ${article.id}`);
   article.title = newsTitles[article.id];
 }
-const siteUrl = (process.env.SITE_URL || '').replace(/\/$/, '');
+const siteUrl = (process.env.SITE_URL || JSON.parse(fs.readFileSync(path.join(root,'content/site.json'),'utf8')).url).replace(/\/$/, '');
 if (siteUrl && !/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(siteUrl)) throw new Error('SITE_URL must be an HTTPS URL.');
 fs.mkdirSync(out, { recursive: true });
 const written = new Set();
@@ -166,7 +166,11 @@ for(const p of data.projects) {
 
 fs.writeFileSync(path.join(out,'404.html'),shell('Page not found','Find your way back to JFUJI solutions, projects and support.',`<section class="not-found container"><p class="eyebrow">404 · PAGE NOT FOUND</p><h1>A different way up.</h1><p>This page may have moved. Let’s get you back on your way.</p>${link('','Back to home','button')}${link('solutions','Explore our solutions')}</section>`,'404',{noindex:true}));
 for(const file of ['styles.css','app.js','favicon.svg','_headers','brand-dark.webp','brand-light.webp']) fs.copyFileSync(path.join(root,'public',file),path.join(out,file));
-fs.cpSync(path.join(root,'public/media'),path.join(out,'media'),{recursive:true});
+// Upload only images actually used by a generated page; migration intermediates stay out of deployments.
+const usedMedia = new Set();
+for(const slug of written)for(const match of fs.readFileSync(path.join(out,slug,'index.html'),'utf8').matchAll(/src="\/media\/([^"/]+)"/g))usedMedia.add(match[1]);
+fs.mkdirSync(path.join(out,'media'),{recursive:true});
+for(const name of usedMedia)fs.copyFileSync(path.join(root,'public/media',name),path.join(out,'media',name));
 fs.writeFileSync(path.join(out,'search-index.json'),JSON.stringify(searchIndex));
 fs.writeFileSync(path.join(out,'_redirects'),data.pages.map(p=>`/${p.id}.html ${url(p.slug)} 301`).join('\n')+'\n/news-dt.html /news/ 301\n');
 fs.writeFileSync(path.join(out,'robots.txt'),`User-agent: *\nAllow: /\n${siteUrl?`Sitemap: ${siteUrl}/sitemap.xml\n`:''}`);
@@ -174,3 +178,4 @@ if(siteUrl)fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" en
 else if(fs.existsSync(path.join(out,'sitemap.xml')))fs.unlinkSync(path.join(out,'sitemap.xml'));
 fs.writeFileSync(path.join(out,'build-manifest.json'),JSON.stringify({language:'en',pages:written.size,articles:data.articles.length,projects:data.projects.length,routes:[...written].map(url)},null,2));
 console.log(`Built ${written.size} English pages: ${data.pages.length} information pages, ${data.projects.length} projects, ${data.articles.length} news articles, and home.`);
+await import('./localize.mjs');
