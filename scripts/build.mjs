@@ -4,6 +4,11 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'dist');
 const data = JSON.parse(fs.readFileSync(path.join(root, 'content/en.json'), 'utf8'));
+const editorial = JSON.parse(fs.readFileSync(path.join(root, 'content/editorial.en.json'), 'utf8'));
+for (const p of data.pages) {
+  const replacement = editorial[p.id] || (p.id === 'about' ? editorial.company : null);
+  if (replacement) p.blocks = replacement.map(([kind, text]) => ({ kind, text }));
+}
 const siteUrl = (process.env.SITE_URL || '').replace(/\/$/, '');
 if (siteUrl && !/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(siteUrl)) throw new Error('SITE_URL must be an HTTPS URL.');
 fs.mkdirSync(out, { recursive: true });
