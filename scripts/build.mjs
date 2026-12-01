@@ -153,7 +153,7 @@ for(const p of data.projects) {
 }
 
 fs.writeFileSync(path.join(out,'404.html'),shell('Page not found','Find your way back to JFUJI solutions, projects and support.',`<section class="not-found container"><p class="eyebrow">404 · PAGE NOT FOUND</p><h1>A different way up.</h1><p>This page may have moved. Let’s get you back on your way.</p>${link('','Back to home','button')}${link('solutions','Explore our solutions')}</section>`,'404',{noindex:true}));
-for(const file of ['styles.css','app.js','favicon.svg','_headers']) fs.copyFileSync(path.join(root,'public',file),path.join(out,file));
+for(const file of ['styles.css','app.js','favicon.svg','_headers','brand-dark.webp','brand-light.webp']) fs.copyFileSync(path.join(root,'public',file),path.join(out,file));
 fs.cpSync(path.join(root,'public/media'),path.join(out,'media'),{recursive:true});
 fs.writeFileSync(path.join(out,'search-index.json'),JSON.stringify(searchIndex));
 fs.writeFileSync(path.join(out,'_redirects'),data.pages.map(p=>`/${p.id}.html ${url(p.slug)} 301`).join('\n')+'\n/news-dt.html /news/ 301\n');
