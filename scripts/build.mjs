@@ -8,9 +8,18 @@ if (out !== path.join(root, 'dist')) throw new Error('Unexpected build output di
 fs.rmSync(out, { recursive: true, force: true });
 const data = JSON.parse(fs.readFileSync(path.join(root, 'content/en.json'), 'utf8'));
 const editorial = JSON.parse(fs.readFileSync(path.join(root, 'content/editorial.en.json'), 'utf8'));
+Object.assign(editorial, JSON.parse(fs.readFileSync(path.join(root, 'content/product-editorial.en.json'), 'utf8')));
 for (const p of data.pages) {
   const replacement = editorial[p.id] || (p.id === 'about' ? editorial.company : null);
   if (replacement) p.blocks = replacement.map(([kind, text]) => ({ kind, text }));
+}
+// Range pages link to the complete, reviewed specifications of each product.
+const rangePages = new Set(['Passengerelevatorsolutions','VillaElevatorSolution','Freightelevatorsolutions','Escalatorsolutions','olutionforthree-dimensionalgarage','Fullyintelligentparking','Easierhalf-intellectualparking']);
+for (const p of data.pages) if (rangePages.has(p.id)) p.blocks = [];
+const newsTitles = JSON.parse(fs.readFileSync(path.join(root, 'content/news-titles.en.json'), 'utf8'));
+for (const article of data.articles) {
+  if (!newsTitles[article.id]) throw new Error(`Missing reviewed title for article ${article.id}`);
+  article.title = newsTitles[article.id];
 }
 const siteUrl = (process.env.SITE_URL || '').replace(/\/$/, '');
 if (siteUrl && !/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(siteUrl)) throw new Error('SITE_URL must be an HTTPS URL.');
