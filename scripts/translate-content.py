@@ -11,7 +11,13 @@ LANG=sys.argv[1] if len(sys.argv)>1 else 'en'
 PAIR='zh_en' if LANG=='en' else 'en_'+LANG
 MODEL=next(p for p in (REF/'models').iterdir() if PAIR in p.name)
 sp=sentencepiece.SentencePieceProcessor(model_file=str(MODEL/'sentencepiece.model'))
-engine=ctranslate2.Translator(str(MODEL/'model'),device='cpu',compute_type='int8',inter_threads=2,intra_threads=4)
+_dll_handles=[]
+for directory in (REF/'gpu-deps').rglob('bin') if (REF/'gpu-deps').exists() else []:
+    os.environ['PATH']=str(directory.resolve())+os.pathsep+os.environ['PATH']
+    if hasattr(os,'add_dll_directory'):_dll_handles.append(os.add_dll_directory(str(directory.resolve())))
+device='cuda' if ctranslate2.get_cuda_device_count() and (REF/'gpu-deps').exists() else 'cpu'
+engine=ctranslate2.Translator(str(MODEL/'model'),device=device,compute_type='float16' if device=='cuda' else 'int8',inter_threads=2,intra_threads=4)
+print('Translation device:',device,flush=True)
 memory_path=CONTENT/('memory.'+LANG+'.json')
 memory=json.loads(memory_path.read_text(encoding='utf8')) if memory_path.exists() else {}
 overrides_path=CONTENT/('overrides.'+LANG+'.json')
